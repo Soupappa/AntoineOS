@@ -1,30 +1,29 @@
-import { paths, readJson, writeJson } from '../services/storage.js';
-
-type Provider = 'none' | 'mock' | 'ollama' | 'openai' | 'anthropic' | 'openrouter';
-
-type LLMConfig = { activeProvider: Provider; providers: Record<string, Record<string, string>> };
-
-const fallback: LLMConfig = {
-  activeProvider: 'none',
-  providers: {
-    ollama: { baseUrl: 'http://localhost:11434', defaultModel: 'llama3.1' },
-    openai: { defaultModel: 'gpt' },
-    anthropic: { defaultModel: 'claude' },
-    openrouter: { defaultModel: 'openrouter/auto' }
-  }
-};
+import type { CommandPlan } from '../types/models.js';
 
 export class LLMRouter {
-  getActiveProvider() { return readJson(paths.llm, fallback).activeProvider; }
-  setActiveProvider(provider: Provider) {
-    const cfg = readJson(paths.llm, fallback);
-    cfg.activeProvider = provider;
-    writeJson(paths.llm, cfg);
-    return cfg;
+  async planFromCommand(command: string): Promise<CommandPlan> {
+    try {
+      const response = await fetch('http://127.0.0.1:11434/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'llama3.1',
+          stream: false,
+          prompt: `Return ONLY JSON: {"taskId":"...","params":{},"confidence":0-1}. Command: ${command}`
+        })
+      });
+      const data = await response.json() as { response?: string };
+      if (data.response) return JSON.parse(data.response) as CommandPlan;
+    } catch {
+      // fallback heuristics
+    }
+    return heuristic(command);
   }
-  listProviders() { return Object.keys(readJson(paths.llm, fallback).providers); }
-  async complete(prompt: string) { return `[${this.getActiveProvider()}] ${prompt.slice(0, 140)}`; }
-  async chat(messages: { role: string; content: string }[]) {
-    return { mode: this.getActiveProvider(), reply: messages.at(-1)?.content ?? '' };
-  }
+}
+
+function heuristic(command: string): CommandPlan {
+  const text = command.toLowerCase();
+  if (text.includes('svg')) return { taskId: 'findFiles', params: { extension: 'svg', keyword: text.includes('fink') ? 'fink' : '' }, confidence: 0.52 };
+  if (text.includes('git')) return { taskId: 'gitStatus', params: {}, confidence: 0.4 };
+  return { taskId: 'findFiles', params: { keyword: text.split(' ').slice(-1)[0] }, confidence: 0.2 };
 }

@@ -1,32 +1,78 @@
-# ANTOINE OS (V1)
+# ANTOINE BUTLER (V1)
 
-Cockpit local de pilotage multi-fronts: dashboard, fronts, mémoire, fractal map, priorisation quotidienne et couche LLM router prête pour V2.
+Application locale Windows pour piloter la logistique créative (fichiers, scripts, git, archivage, commandes naturelles).
 
 ## Architecture
-- `frontend/`: React + Vite UI (dark minimal).
-- `backend/`: Express + TypeScript, moteurs métiers (memory/fronts/fractal/priority), API locale.
-- `fronts/`, `memory/`, `data/`: stockage JSON local offline-first.
-- `outputs/`: classement des actifs publiables.
-- `config/llm.json`: abstraction provider (none/mock/ollama/openai/anthropic/openrouter).
-- `docs/architecture.md`: design V1->V3 (Archive Engine, FS adapter, Repo adapter, permissions layer).
 
-## Run
-```bash
-cd backend && npm i && npm run dev
-# new terminal
-cd frontend && npm i && npm run dev
 ```
-Backend: `http://localhost:4321`, Frontend: `http://localhost:5173`.
+ANTOINE_OS/
+  frontend/        # React + Vite dashboard
+  backend/         # Node + TypeScript API locale
+    src/tasks/     # tâches modulaires auto-loadées
+  config/          # config locale
+  data/            # historique, archives, base JSON
+  logs/            # logs d'exécution
+  outputs/         # exports
+```
 
-## API clés
-- `GET /api/dashboard`
-- `GET/POST/PUT /api/fronts`
-- `POST /api/fronts/:id/archive`
-- `GET/PUT /api/memory`
-- `GET /api/fractal`
-- `GET/PUT /api/settings/llm`
+## MVP inclus
 
-## V2
-- branchement Ollama réel via `LLMRouter`.
-- Archive Engine + indexation fichiers locaux (type, état, potentiel, liens multi-fronts).
-- Action proposal/execution avec confirmation explicite utilisateur.
+- Task Engine modulaire (auto-loader + registry)
+- Tâches MVP:
+  - `findFiles`
+  - `runScript`
+  - `gitStatus`
+  - `archiveMonth`
+- Command Bar avec interprétation naturelle via Ollama (`/api/generate`) + fallback heuristique
+- Historique local JSON (`data/task-history.json`)
+- Prévisualisation forcée pour tâches sensibles (`runScript`, `archiveMonth`)
+
+## Lancer en local (Windows)
+
+### 1) Backend
+```powershell
+cd ANTOINE_OS\backend
+npm install
+npm run dev
+```
+
+### 2) Frontend
+```powershell
+cd ANTOINE_OS\frontend
+npm install
+npm run dev
+```
+
+- Frontend: http://localhost:5173
+- Backend: http://localhost:4321
+
+## Brancher tes vrais dossiers/scripts
+
+- Dans l'UI, passe `baseDir`/`sourceDir`/`repoPath` dans les params API pour pointer sur tes chemins Windows.
+- Pour un script existant:
+  - tâche `runScript`
+  - paramètre `command`: ex `powershell -File "D:\\Studio\\scripts\\publish.ps1"`
+
+## Ajouter une nouvelle tâche
+
+1. Créer un fichier dans `backend/src/tasks/<categorie>/maTache.ts`
+2. Exporter `task` avec interface `TaskModule`
+3. Relancer `npm run dev`
+4. La tâche apparaît automatiquement dans Task Center
+
+Exemple squelette:
+
+```ts
+import type { TaskModule } from '../../types/models.js';
+
+export const task: TaskModule = {
+  id: 'prepareClientDelivery',
+  name: 'Prepare client delivery',
+  category: 'workflow',
+  description: 'Assemble assets and generate delivery package.',
+  risk: 'sensitive',
+  async run(params, ctx) {
+    return { success: true, summary: 'Delivery prepared', output: { params, ctx } };
+  }
+};
+```

@@ -1,35 +1,40 @@
-export type Front = {
+export type TaskRisk = 'safe' | 'sensitive';
+
+export interface TaskContext {
+  rootDir: string;
+  dataDir: string;
+  outputsDir: string;
+  logsDir: string;
+}
+
+export interface TaskModule {
   id: string;
   name: string;
-  description: string;
   category: string;
-  vision: string;
-  state: string;
-  momentum: number;
-  priority: number;
-  nextCrystal: string;
-  readyAssets: string[];
-  blockers: string[];
-  openThreads: string[];
-  linkedFronts: string[];
-  archived?: boolean;
-  updatedAt: string;
-};
+  description: string;
+  risk: TaskRisk;
+  run: (params: Record<string, unknown>, ctx: TaskContext) => Promise<TaskResult>;
+}
 
-export type Memory = {
-  identity: string;
-  recurringPatterns: string[];
-  currentFocus: string[];
-  goodIdeas: string[];
-  deadEnds: string[];
-  notes: string[];
-  history: { timestamp: string; summary: string }[];
-};
+export interface TaskResult {
+  success: boolean;
+  summary: string;
+  preview?: unknown;
+  output?: unknown;
+  warnings?: string[];
+}
 
-export type DailyPriority = {
-  mostPromisingFront: Front | null;
-  finishNowFront: Front | null;
-  ignoreTodayFront: Front | null;
-  quickWin20min: string;
-  dispersionRisk: string;
-};
+export interface TaskRunRecord {
+  id: string;
+  taskId: string;
+  status: 'success' | 'failed' | 'preview';
+  params: Record<string, unknown>;
+  result: TaskResult;
+  createdAt: string;
+}
+
+export interface CommandPlan {
+  taskId: string;
+  params: Record<string, unknown>;
+  confidence: number;
+}
