@@ -1,0 +1,3 @@
+import { useEffect, useState } from 'react';
+import { createFront, getFronts } from '../services/api';
+export const FrontsPage=()=>{const[fronts,setFronts]=useState<any[]>([]);const[name,setName]=useState('');useEffect(()=>{getFronts().then(setFronts)},[]);const add=async()=>{const f=await createFront({name,description:'',category:'general',vision:'',state:'active',priority:3,nextCrystal:'',readyAssets:[],blockers:[],openThreads:[],linkedFronts:[]});setFronts([...fronts,f]);setName('')};return <div><h2>Fronts</h2><input value={name} onChange={e=>setName(e.target.value)} placeholder='Nouveau front'/><button onClick={add}>Créer</button>{fronts.map(f=><div key={f.id}>{f.name} — {f.momentum}</div>)}</div>}

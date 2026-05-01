@@ -1,0 +1,9 @@
+{
+  "activeProvider": "none",
+  "providers": {
+    "ollama": { "baseUrl": "http://localhost:11434", "defaultModel": "llama3.1" },
+    "openai": { "defaultModel": "gpt" },
+    "anthropic": { "defaultModel": "claude" },
+    "openrouter": { "defaultModel": "openrouter/auto" }
+  }
+}

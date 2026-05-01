@@ -1,0 +1,1 @@
+export type Front={id:string;name:string;description:string;vision:string;state:string;momentum:number;priority:number;nextCrystal:string;readyAssets:string[];blockers:string[];openThreads:string[];linkedFronts:string[];archived?:boolean;updatedAt:string};
