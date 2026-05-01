@@ -1,32 +1,41 @@
 import { Router } from 'express';
-import { archiveFront, createFront, getFronts, updateFront } from '../engines/frontsEngine.js';
-import { buildFractalLinks, detectCommonPatterns } from '../engines/fractalEngine.js';
-import { readMemory, surfacePatterns, updateMemory } from '../engines/memoryEngine.js';
-import { computeDailyPriority } from '../engines/priorityEngine.js';
+import { nanoid } from 'nanoid';
+import path from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { loadTasks } from '../engine/taskRegistry.js';
 import { LLMRouter } from '../llm/LLMRouter.js';
+import type { TaskModule, TaskRunRecord } from '../types/models.js';
 
+const root = path.resolve(process.cwd(), '..');
+const ctx = { rootDir: root, dataDir: path.join(root, 'data'), outputsDir: path.join(root, 'outputs'), logsDir: path.join(root, 'logs') };
+mkdirSync(ctx.dataDir, { recursive: true });
+const historyPath = path.join(ctx.dataDir, 'task-history.json');
 const llm = new LLMRouter();
 export const api = Router();
+let registry: TaskModule[] = [];
 
-api.get('/dashboard', (_req, res) => {
-  const fronts = getFronts();
-  res.json({ fronts, priority: computeDailyPriority(fronts), fractal: buildFractalLinks(fronts) });
+loadTasks(path.join(process.cwd(), 'src/tasks')).then((tasks) => { registry = tasks; });
+
+function readHistory(): TaskRunRecord[] {
+  if (!existsSync(historyPath)) return [];
+  return JSON.parse(readFileSync(historyPath, 'utf-8'));
+}
+function writeHistory(rows: TaskRunRecord[]) { writeFileSync(historyPath, JSON.stringify(rows, null, 2)); }
+
+api.get('/tasks', (_req, res) => res.json(registry));
+api.get('/history', (_req, res) => res.json(readHistory().slice(-50).reverse()));
+api.post('/command/plan', async (req, res) => res.json(await llm.planFromCommand(req.body.command || '')));
+
+api.post('/tasks/:id/run', async (req, res) => {
+  const task = registry.find((t) => t.id === req.params.id);
+  if (!task) return res.status(404).json({ error: 'task-not-found' });
+  const previewOnly = Boolean(req.body.previewOnly);
+  const params = (req.body.params || {}) as Record<string, unknown>;
+  if (task.risk === 'sensitive' && previewOnly) {
+    return res.json({ success: true, summary: 'Preview generated', preview: { taskId: task.id, params } });
+  }
+  const result = await task.run(params, ctx);
+  const record: TaskRunRecord = { id: nanoid(), taskId: task.id, status: result.success ? 'success' : 'failed', params, result, createdAt: new Date().toISOString() };
+  const rows = readHistory(); rows.push(record); writeHistory(rows);
+  res.json(record);
 });
-api.get('/fronts', (_req, res) => res.json(getFronts()));
-api.post('/fronts', (req, res) => res.json(createFront(req.body)));
-api.put('/fronts/:id', (req, res) => res.json(updateFront(req.params.id, req.body)));
-api.post('/fronts/:id/archive', (req, res) => res.json(archiveFront(req.params.id)));
-
-api.get('/memory', (_req, res) => {
-  const memory = readMemory();
-  res.json({ ...memory, surfaced: surfacePatterns(memory) });
-});
-api.put('/memory', (req, res) => res.json(updateMemory(req.body)));
-
-api.get('/fractal', (_req, res) => {
-  const fronts = getFronts();
-  res.json({ links: buildFractalLinks(fronts), patterns: detectCommonPatterns(fronts) });
-});
-
-api.get('/settings/llm', (_req, res) => res.json({ activeProvider: llm.getActiveProvider(), providers: llm.listProviders() }));
-api.put('/settings/llm/:provider', (req, res) => res.json(llm.setActiveProvider(req.params.provider as never)));
